@@ -344,8 +344,12 @@ function linkImages(PDO $db, int $operation, string $stage, array $ids): void
 function saveOperationInputs(PDO $db, string $studio, int $operation): void
 {
     query($db, 'INSERT INTO operation_inputs (operation_id, source_file, history_message_id)
-        SELECT ?, source_file, COALESCE((SELECT MAX(id) FROM messages WHERE studio_id = studios.id), 0)
-        FROM studios WHERE id = ?
+        SELECT o.id, CASE WHEN parent_input.operation_id IS NULL THEN s.source_file ELSE parent_input.source_file END,
+            COALESCE((SELECT MAX(id) FROM messages WHERE studio_id = s.id), 0)
+        FROM operations o JOIN studios s ON s.id = o.studio_id
+        LEFT JOIN versions parent ON parent.id = o.parent_id AND parent.studio_id = s.id
+        LEFT JOIN operation_inputs parent_input ON parent_input.operation_id = parent.operation_id
+        WHERE o.id = ? AND s.id = ?
         ON CONFLICT (operation_id) DO UPDATE SET source_file = excluded.source_file, history_message_id = excluded.history_message_id',
         [$operation, $studio]);
 }
@@ -396,10 +400,13 @@ function submitOperation(PDO $db, string $studio, array $payload): array
         if (!$source && !$hasMessage) {
             throw new RequestError(422, 'Сначала загрузите исходное фото.');
         }
+        if (!$source && $kind === 'generate' && decodeSettings($settings)['scene'] === 'original') {
+            throw new RequestError(422, 'Чтобы сохранить оригинальный фон, загрузите исходное фото.');
+        }
         $cardImages = cardImageIds($db, $studio);
         $unconfirmed = query($db, "SELECT o.id, o.command, o.answer FROM operations o LEFT JOIN operation_inputs i ON i.operation_id = o.id
             WHERE o.studio_id = ? AND o.kind = ? AND o.parent_id IS ? AND o.settings = ? AND o.status = 'unknown'
-            AND (i.operation_id IS NULL OR i.source_file IS ?)
+            AND (o.kind = 'edit' OR i.operation_id IS NULL OR i.source_file IS ?)
             AND (command = ? OR trim(command || char(10) || answer, char(10)) = ? OR answer = ?)",
             [$studio, $kind, $parent, $settings, $source, $command, $command, $command])->fetchAll(PDO::FETCH_ASSOC);
         foreach ($unconfirmed as $attempt) {

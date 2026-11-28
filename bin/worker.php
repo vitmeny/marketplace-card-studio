@@ -51,7 +51,9 @@ function processOperation(PDO $db, array $operation): void
                 $productFile = query($db, 'SELECT file FROM studio_images WHERE studio_id = ? AND id = ?', [$studio, $productReference])->fetchColumn();
                 if ($productFile !== false) {
                     unset($images[$productReference]);
-                    $images = [0 => ['id' => 0, 'file' => $original, 'origin' => 'source']] + $images;
+                    if ($original !== null) {
+                        $images = [0 => ['id' => 0, 'file' => $original, 'origin' => 'source']] + $images;
+                    }
                     $original = $productFile;
                 }
             }
@@ -91,9 +93,9 @@ function processOperation(PDO $db, array $operation): void
             });
             $operation['revision']++;
         }
-        if ($version === null && !empty($operation['references']) && ($operation['references'][0]['role'] ?? null) !== 'product') {
-            $product = array_find($operation['references'], static fn(array $reference): bool => $reference['role'] === 'product');
-            if ($product !== null) {
+        if ($version === null) {
+            $product = array_find($operation['references'] ?? [], static fn(array $reference): bool => $reference['role'] === 'product');
+            if ($product !== null && $product['id'] !== 0) {
                 $context['product_reference_id'] = $product['id'];
             }
         }
@@ -147,8 +149,10 @@ function claimReview(PDO $db): array|false
             return false;
         }
         signalReview($db, (int) $version);
-        return query($db, 'SELECT v.*, COALESCE(si.file, s.source_file) AS source_file, o.command, o.answer, vc.context, p.image_file AS parent_file FROM versions v
+        return query($db, 'SELECT v.*, COALESCE(si.file, CASE WHEN i.operation_id IS NULL THEN s.source_file ELSE i.source_file END) AS source_file,
+            o.command, o.answer, vc.context, p.image_file AS parent_file FROM versions v
             JOIN studios s ON s.id = v.studio_id JOIN operations o ON o.id = v.operation_id
+            LEFT JOIN operation_inputs i ON i.operation_id = o.id
             LEFT JOIN version_contexts vc ON vc.version_id = v.id LEFT JOIN versions p ON p.id = v.parent_id AND p.studio_id = v.studio_id
             LEFT JOIN studio_images si ON si.studio_id = v.studio_id AND si.id = json_extract(vc.context, \'$.product_reference_id\')
             WHERE v.id = ?', [$version])->fetch(PDO::FETCH_ASSOC);

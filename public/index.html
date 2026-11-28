@@ -49,7 +49,7 @@
                         <div class="stage-empty" id="result-empty">
                             <span class="large-icon result-icon" aria-hidden="true">✦</span>
                             <strong id="result-heading">Здесь будет карточка</strong>
-                            <span id="result-hint">Загрузите фото и выберите оформление</span>
+                            <span id="result-hint">Загрузите фото или опишите товар в чате</span>
                         </div>
                         <canvas id="result-image" aria-label="Результат для карточки товара" role="img" hidden></canvas>
                         <div id="frame-processing" class="frame-processing" role="status" hidden>
@@ -88,15 +88,15 @@
             </div>
             <section id="settings-panel" role="tabpanel" aria-labelledby="settings-tab">
                 <form id="settings-form" class="settings-form">
-                    <fieldset id="settings-fields" disabled>
-                        <fieldset>
+                    <fieldset id="settings-fields">
+                        <fieldset id="photo-type-field" disabled>
                             <legend>Тип фото</legend>
                             <div class="segments">
                                 <label><input type="radio" name="type" value="catalog" checked><span>Каталожное фото</span></label>
                                 <label><input type="radio" name="type" value="interior"><span>Товар в интерьере</span></label>
                             </div>
                         </fieldset>
-                        <fieldset>
+                        <fieldset id="photo-scene-field" disabled>
                             <legend>Оформление</legend>
                             <div class="scenes" id="scenes"></div>
                             <div id="custom-scene" class="scene-option">
@@ -123,7 +123,7 @@
                         </fieldset>
                         <div class="wish-field">
                             <label for="wish">Пожелание <span>по желанию</span></label>
-                            <textarea id="wish" name="wish" rows="3" maxlength="600" placeholder="Например, оставь этикетку читаемой"></textarea>
+                            <textarea id="wish" name="wish" rows="3" maxlength="600" placeholder="Например, оставь этикетку читаемой" disabled></textarea>
                         </div>
                     </fieldset>
                     <button class="button primary" id="generate" type="submit" disabled><span aria-hidden="true">✦</span> Создать</button>

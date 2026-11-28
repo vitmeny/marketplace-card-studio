@@ -90,7 +90,7 @@ h1, h2, h3, p { margin: 0; }
 .settings-form, #chat-panel { padding: 19px; }
 fieldset { padding: 0; margin: 0; min-width: 0; border: 0; }
 #settings-fields { display: grid; gap: 20px; }
-#settings-fields:disabled { opacity: .64; }
+#photo-type-field:disabled, #photo-scene-field:disabled, .wish-field:has(textarea:disabled) { opacity: .64; }
 legend, .wish-field > label, .chat-form > label { font-size: .92rem; padding: 0; font-weight: 730; display: block; margin-bottom: 7px; }
 .wish-field label span { font-size: .78rem; font-weight: 500; margin-left: 2px; color: var(--muted); }
 .segments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }

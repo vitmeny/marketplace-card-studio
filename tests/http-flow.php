@@ -507,7 +507,7 @@ $planningImage = request('attachments' . $planningTarget, $referenceUpload, $coo
 $settings = ['type' => 'interior', 'scene' => 'window', 'format' => '1:1'];
 $plan = ['request_id' => '00000000-0000-4000-a000-000000000060', 'kind' => 'generate', 'settings' => $settings];
 request('operations' . $planningTarget, $plan, $cookie, 422);
-$message = $plan + ['command' => 'Хочу кадр у окна с надписью «450 мл»', 'images' => [$planningImage['id']]];
+$message = $plan + ['command' => 'Пока только обсудим кадр у окна с надписью «450 мл»', 'images' => [$planningImage['id']]];
 $operation = request('operations' . $planningTarget, $message, $cookie, 202)['id'];
 $planningState = waitFor($cookie, $operation, 'completed', $planningStudio);
 expect($planningState['source'] === null && $planningState['versions'] === [] && count($planningState['messages']) === 2
@@ -747,5 +747,31 @@ expect($warmVersion['parent_id'] === $clarifiedElement['id']
     && $warmVersion['context']['product_reference_id'] === $replacementProduct['id']
     && waitForReview($cookie, $directTarget, $warmVersion['id'])['body'] === 'Крышка проверена по предыдущей версии.',
     'The next edit and review treat the previous frame as the source for the already changed lid');
+
+$conceptStudio = request('studios', [], $cookie, 201)['studio'];
+$conceptTarget = '?studio=' . $conceptStudio;
+$concept = ['request_id' => '00000000-0000-4000-a000-000000000084', 'kind' => 'generate',
+    'settings' => ['type' => 'catalog', 'scene' => 'white', 'format' => '3:4'], 'command' => 'Создай фото вымышленной синей кружки'];
+$operation = request('operations' . $conceptTarget, $concept, $cookie, 202)['id'];
+expect(request('operations' . $conceptTarget, $concept, $cookie, 202)['id'] === $operation, 'A retried text-only creation reuses its operation');
+$conceptState = waitFor($cookie, $operation, 'completed', $conceptStudio);
+$firstConcept = $conceptState['versions'][0];
+$conceptPng = request(substr($firstConcept['url'], 5), cookie: $cookie, raw: true);
+expect($conceptState['source'] === null && count($conceptState['versions']) === 1
+    && getimagesizefromstring($conceptPng)[1] === 320
+    && waitForReview($cookie, $conceptTarget, $firstConcept['id'])['body'] === 'Концепт оценён по описанию.',
+    'Text-only creation saves and reviews a downloadable portrait version without a source upload');
+
+request('source' . $conceptTarget, ['photo' => new CURLFile($photo, 'image/png')], $cookie);
+$conceptEdit = ['request_id' => '00000000-0000-4000-a000-000000000085', 'kind' => 'edit',
+    'version' => $firstConcept['id'], 'command' => 'Замени только фон концепта'];
+$operation = request('operations' . $conceptTarget, $conceptEdit, $cookie, 202)['id'];
+$conceptState = waitFor($cookie, $operation, 'completed', $conceptStudio);
+$editedConcept = end($conceptState['versions']);
+expect($conceptState['source'] !== null && $editedConcept['parent_id'] === $firstConcept['id']
+    && request(substr($firstConcept['url'], 5), cookie: $cookie, raw: true) === $conceptPng
+    && request(substr($editedConcept['url'], 5), cookie: $cookie, raw: true) !== $conceptPng
+    && waitForReview($cookie, $conceptTarget, $editedConcept['id'])['body'] === 'Правка сопоставлена с предыдущей версией.',
+    'A later upload does not change which image defines an existing concept or its edits');
 
 echo "HTTP and WebSocket integration passed\n";

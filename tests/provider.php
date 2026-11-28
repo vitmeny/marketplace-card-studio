@@ -86,7 +86,7 @@ if ($path === '/chat/completions' && !empty($request['messages'][1]['content']))
     }
     $historicalImage = array_find($manifest, static fn(array $image): bool => ($image['origin'] ?? '') === 'history'
         && array_any($input['history'], static fn(array $message): bool => $message['id'] === $image['message_id'] && $message['has_images']));
-    $validCount = count($request['messages'][1]['content']) === 3 + count($manifest);
+    $validCount = count($request['messages'][1]['content']) === 2 + (int) ($input['product_identity_available'] ?? false) + count($manifest);
     $creationSchema = ['action', 'content', 'render_text', 'approved_reply_id', 'references'];
     $primary = ['id' => 0, 'role' => 'product', 'instruction' => 'Основное фото товара.'];
     $creationReference = array_find($manifest, static fn(array $image): bool => ($image['origin'] ?? '') === 'history');
@@ -99,6 +99,8 @@ if ($path === '/chat/completions' && !empty($request['messages'][1]['content']))
         $required === $creationSchema && count($request['messages'][1]['content']) !== 1 + count($manifest) => null,
         $required === $creationSchema && $command === 'Опиши преимущества лампы для карточки' =>
             ['action' => 'reply', 'content' => "Вариант текста для карточки:\n\n**$lampTitle**$lampDetails\n\n$lampNote", 'render_text' => '', 'references' => []],
+        $required === $creationSchema && !$input['source_available'] && $command === 'Создай фото вымышленной синей кружки' =>
+            ['action' => 'create', 'content' => $command, 'render_text' => '', 'references' => []],
         $required === $creationSchema && !$input['source_available'] =>
             ['action' => 'reply', 'content' => 'Загрузите фото товара, чтобы создать кадр по описанию.', 'render_text' => '', 'references' => []],
         $required === $creationSchema && $command === 'поставь товар на этот фон' && $attached !== null =>
@@ -166,8 +168,16 @@ if ($path === '/chat/completions' && !empty($request['messages'][1]['content']))
             count($request['messages'][1]['content']) === 4 && $reviewContext['approved_text'] === $lampDraft
                 && ($reviewContext['preserve_notes']['view'] ?? null) === $viewNote
                 ? ['comment' => 'Фон изменён. Надпись, ракурс и маркировка сохранены.'] : null,
+        $required === ['comment'] && $input['requested_edit'] === 'Создай фото вымышленной синей кружки' =>
+            imageWithPurpose($manifest, 'result') !== null && count($manifest) === 1
+                ? ['comment' => 'Концепт оценён по описанию.'] : null,
+        $required === ['comment'] && $input['requested_edit'] === 'Замени только фон концепта' =>
+            imageWithPurpose($manifest, 'previous_version') !== null && imageWithPurpose($manifest, 'result') !== null && count($manifest) === 2
+                ? ['comment' => 'Правка сопоставлена с предыдущей версией.'] : null,
         $required === ['comment'] => ['comment' => 'Форма и цвет термокружки сохранены.'],
         $required !== ['action', 'content', 'render_text', 'approved_reply_id', 'changed_parts', 'remove_text', 'preserve_notes', 'references'] || !$validCount => null,
+        $command === 'Замени только фон концепта' => !$input['product_identity_available'] && $manifest === []
+            ? ['action' => 'edit', 'content' => $command, 'render_text' => '', 'changed_parts' => ['background']] : null,
         $command === $compoundCommand && $compoundProduct !== null && $compoundBackground !== null => [
             'action' => 'edit', 'content' => $command, 'render_text' => '', 'changed_parts' => ['product', 'background'],
             'references' => [
@@ -267,7 +277,13 @@ if ($path === '/chat/completions' && !empty($request['messages'][1]['content']))
 $prompt = $request['prompt'] ?? '';
 $ratio = $request['aspect_ratio'] ?? '';
 $references = $request['input_references'] ?? [];
-$expected = str_contains($prompt, 'Requested edit:') ? 2 : 1;
+$concept = str_contains($prompt, 'Agreed brief: Создай фото вымышленной синей кружки');
+$conceptEdit = str_contains($prompt, 'Requested edit: Замени только фон концепта');
+$expected = match (true) {
+    $concept => 0,
+    $conceptEdit => 1,
+    default => str_contains($prompt, 'Requested edit:') ? 2 : 1,
+};
 $withRoles = str_contains($prompt, 'Use these numbered input images only for their assigned roles:');
 $onlyProduct = $withRoles && $expected === 1 && !str_contains($prompt, '"image_number":2');
 $withUploadedBackground = str_contains($prompt, 'with the separately uploaded background');
@@ -286,7 +302,13 @@ if ($path !== '/images' || !in_array($ratio, ['1:1', '3:4'], true)
     return;
 }
 $widths = array_map('inputWidth', $references);
-if (!$withRoles && !$withUploadedBackground && $widths !== ($expected === 2 ? [240, $newSubject ? 420 : 360] : [360])) {
+$baseWidths = match (true) {
+    $concept => [],
+    $conceptEdit => [240],
+    $expected === 2 => [240, $newSubject ? 420 : 360],
+    default => [360],
+};
+if (!$withRoles && !$withUploadedBackground && $widths !== $baseWidths) {
     http_response_code(400);
     echo '{"error":"wrong reference images or order"}';
     return;
@@ -417,7 +439,7 @@ if (str_contains($prompt, 'Медленный кадр')) {
     sleep(2);
 }
 $height = $ratio === '1:1' ? 240 : 320;
-$bytes = productPng(240, $height, $expected === 2 ? 227 : 241);
+$bytes = productPng(240, $height, $expected === 2 || $conceptEdit ? 227 : 241);
 if (str_contains($prompt, 'Повреждённый кадр')) {
     $bytes = substr($bytes, 0, 33);
 }

@@ -340,7 +340,10 @@ function renderChat() {
     const target = version ? `Выбрана ${versionName(version).toLowerCase()}` : 'Новая карточка';
     el('chat-version').textContent = `${target}${last ? ` · ${operationStatus(last)}` : ''}`;
     el('command-label').textContent = question ? 'Ответ на уточнение' : 'Сообщение';
-    commandInput.placeholder = question ? 'Введите ответ' : version ? 'Спросите о кадре или опишите правку' : 'Опишите, как хотите показать товар';
+    commandInput.placeholder = question ? 'Введите ответ'
+        : version ? 'Спросите о кадре или опишите правку'
+        : state.source ? 'Опишите, как хотите показать товар'
+        : 'Например, создай фото матовой белой кружки на деревянном столе';
     const imageActivity = version ? 'Готовлю правку' : 'Создаю изображение';
     setActivity('chat-processing', active ? (active.phase === 'image' ? imageActivity : 'Работаю над сообщением')
         : ['queued', 'running'].includes(version?.review) ? 'Оцениваю кадр' : '');
@@ -477,7 +480,9 @@ function render() {
     const generating = latest && activeOperation(latest);
     const editingImage = version && versionOperations().some(operation => activeOperation(operation) && operation.phase === 'image');
     setActivity('frame-processing', generating ? 'Создаю изображение' : editingImage ? 'Применяю правку' : '');
-    el('settings-fields').disabled = !state.source;
+    el('photo-type-field').disabled = !state.source;
+    el('photo-scene-field').disabled = !state.source;
+    el('wish').disabled = !state.source;
     const background = state.background;
     const backgroundPreview = el('background-preview');
     el('uploaded-scene').hidden = !background;
@@ -490,10 +495,10 @@ function render() {
     el('generation-status').textContent = latest ? (latest.error ?? statuses[latest.status]) : '';
     el('answer-creation').hidden = !creationQuestion();
     el('result-heading').textContent = version ? `Загружаем · ${versionName(version)}` : generating ? 'Готовим изображение' : 'Здесь будет карточка';
-    el('result-hint').textContent = version ? '' : state.source ? 'Выберите оформление и нажмите «Создать»' : 'Загрузите фото и выберите оформление';
+    el('result-hint').textContent = version ? '' : state.source ? 'Выберите оформление и нажмите «Создать»' : 'Загрузите фото или опишите товар в чате';
     el('chat-tab').disabled = false;
     el('open-chat').disabled = false;
-    el('open-chat').textContent = version ? 'Уточнить в чате' : 'Открыть чат с ИИ';
+    el('open-chat').textContent = version ? 'Уточнить в чате' : state.source ? 'Открыть чат с ИИ' : 'Создать в чате';
     el('add-text').hidden = !version;
     el('remove-version').hidden = !version;
     el('result-format').hidden = !version;
