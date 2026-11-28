@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Marketplace Card Studio</title>
+    <link rel="stylesheet" href="/assets/studio.css">
+    <script type="module" src="/assets/studio.js"></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <span class="brand-mark" aria-hidden="true"><i></i></span>
+            <h1>Marketplace <span>Card Studio</span></h1>
+        </div>
+    </header>
+    <main class="workspace">
+        <section class="photos" aria-label="Рабочая область">
+            <div class="photos-heading">
+                <h2>Рабочая область</h2>
+                <div class="card-tools">
+                    <output id="generation-status" aria-live="polite"></output>
+                    <button type="button" id="answer-creation" class="button soft" hidden>Уточнить создание</button>
+                    <select id="card-select" aria-label="Карточка" hidden></select>
+                    <button type="button" id="new-card" class="button soft" hidden>Новая карточка</button>
+                </div>
+            </div>
+            <div class="comparison">
+                <article class="photo-card">
+                    <header class="photo-header"><h3>Исходное фото</h3></header>
+                    <div id="source-stage" class="photo-stage">
+                        <label class="stage-empty upload" id="upload-area" for="photo">
+                            <span class="large-icon upload-icon" aria-hidden="true">↑</span>
+                            <strong>Загрузить фото</strong>
+                            <span>До 5 фото · JPEG, PNG или WebP · до 10 МБ каждое</span>
+                        </label>
+                        <input class="visually-hidden" type="file" id="photo" accept="image/jpeg,image/png,image/webp" multiple>
+                        <img id="source-image" alt="Исходное фото товара" hidden>
+                    </div>
+                    <div id="card-attachments" class="card-attachments" hidden>
+                        <div id="card-reference-list" class="image-strip" aria-label="Дополнительные фото карточки"></div>
+                        <input type="file" id="card-references" accept="image/jpeg,image/png,image/webp" multiple hidden>
+                        <button type="button" class="button soft" id="attach-card">Добавить фото и референсы</button>
+                    </div>
+                </article>
+                <article class="photo-card">
+                    <header class="photo-header"><h3>Результат</h3><span class="result-format" id="result-format" hidden></span></header>
+                    <div class="photo-stage">
+                        <div class="stage-empty" id="result-empty">
+                            <span class="large-icon result-icon" aria-hidden="true">✦</span>
+                            <strong id="result-heading">Здесь будет карточка</strong>
+                            <span id="result-hint">Загрузите фото и выберите оформление</span>
+                        </div>
+                        <canvas id="result-image" aria-label="Результат для карточки товара" role="img" hidden></canvas>
+                        <div id="frame-processing" class="frame-processing" role="status" hidden>
+                            <div class="frame-processing-content">
+                                <span class="activity-spinner" aria-hidden="true"></span>
+                                <span id="frame-processing-text"></span>
+                            </div>
+                        </div>
+                    </div>
+                    <footer class="photo-actions">
+                        <button type="button" id="open-chat" class="button soft" disabled>Открыть чат с ИИ</button>
+                        <button type="button" id="add-text" class="button link" hidden>Добавить текст</button>
+                        <button type="button" id="remove-version" class="button link danger" hidden>Удалить версию</button>
+                    </footer>
+                    <p id="result-review" class="review-status" aria-live="polite" hidden></p>
+                </article>
+            </div>
+            <details id="removed-versions" class="removed-versions" hidden>
+                <summary>Удалённые версии</summary>
+                <div id="restore-buttons" class="versions"></div>
+            </details>
+            <p id="workspace-error" class="alert" role="alert" hidden></p>
+            <div id="versions-footer" class="versions-footer" hidden>
+                <section aria-label="История версий">
+                    <h3>Версии</h3>
+                    <div id="versions" class="versions"></div>
+                </section>
+                <button type="button" id="download" class="button dark">Скачать</button>
+            </div>
+        </section>
+
+        <aside class="panel" aria-label="Настройки и чат с ИИ">
+            <div class="tabs" role="tablist" aria-label="Панель инструментов">
+                <button type="button" id="settings-tab" role="tab" aria-controls="settings-panel" aria-selected="true">Настройки</button>
+                <button type="button" id="chat-tab" role="tab" aria-controls="chat-panel" aria-selected="false" disabled>Чат с ИИ</button>
+            </div>
+            <section id="settings-panel" role="tabpanel" aria-labelledby="settings-tab">
+                <form id="settings-form" class="settings-form">
+                    <fieldset id="settings-fields" disabled>
+                        <fieldset>
+                            <legend>Тип фото</legend>
+                            <div class="segments">
+                                <label><input type="radio" name="type" value="catalog" checked><span>Каталожное фото</span></label>
+                                <label><input type="radio" name="type" value="interior"><span>Товар в интерьере</span></label>
+                            </div>
+                        </fieldset>
+                        <fieldset>
+                            <legend>Оформление</legend>
+                            <div class="scenes" id="scenes"></div>
+                            <div id="custom-scene" class="scene-option">
+                                <label><input type="radio" name="scene" value="custom" id="custom-scene-radio"><span>Свой цвет</span></label>
+                                <input id="custom-color" type="color" name="color" value="#d8e2f1" aria-label="Свой цвет фона">
+                            </div>
+                            <div class="scene-option">
+                                <label><input type="radio" name="scene" value="original" id="original-scene-radio"><span>Оставить оригинальный фон</span></label>
+                            </div>
+                            <div class="scene-option">
+                                <label id="uploaded-scene" hidden><input type="radio" name="scene" value="uploaded" id="uploaded-scene-radio" disabled><span>Загруженный фон</span></label>
+                                <img id="background-preview" alt="Загруженный фон" hidden>
+                                <input type="file" id="background-input" accept="image/jpeg,image/png,image/webp" hidden>
+                                <button class="button soft" type="button" id="upload-background">Загрузить фон</button>
+                            </div>
+                            <p class="alert" id="background-error" role="alert" hidden></p>
+                        </fieldset>
+                        <fieldset>
+                            <legend>Формат</legend>
+                            <div class="segments formats">
+                                <label><input type="radio" name="format" value="1:1" checked><span><i class="ratio-icon" aria-hidden="true"></i> 1:1</span></label>
+                                <label><input type="radio" name="format" value="3:4"><span><i class="ratio-icon vertical" aria-hidden="true"></i> 3:4</span></label>
+                            </div>
+                        </fieldset>
+                        <div class="wish-field">
+                            <label for="wish">Пожелание <span>по желанию</span></label>
+                            <textarea id="wish" name="wish" rows="3" maxlength="600" placeholder="Например, оставь этикетку читаемой"></textarea>
+                        </div>
+                    </fieldset>
+                    <button class="button primary" id="generate" type="submit" disabled><span aria-hidden="true">✦</span> Создать</button>
+                </form>
+            </section>
+            <section id="chat-panel" role="tabpanel" aria-labelledby="chat-tab" hidden>
+                <div class="chat-heading">
+                    <h2>Чат с ИИ</h2>
+                    <button class="button link" id="close-chat" type="button">Свернуть</button>
+                </div>
+                <p id="chat-version" class="editing-version"></p>
+                <div id="chat-history" class="chat-history" aria-live="polite"></div>
+                <div id="chat-processing" class="chat-processing" role="status" hidden>
+                    <span class="activity-dots" aria-hidden="true"><i></i><i></i><i></i></span><span id="chat-processing-text"></span>
+                </div>
+                <form id="chat-form" class="chat-form">
+                    <label for="command" id="command-label">Сообщение</label>
+                    <textarea id="command" name="command" rows="3" maxlength="900" placeholder="Спросите о кадре или опишите правку"></textarea>
+                    <div id="chat-attachments" class="image-strip" aria-label="Вложения сообщения"></div>
+                    <input type="file" id="chat-images" accept="image/jpeg,image/png,image/webp" multiple hidden>
+                    <button type="button" class="button soft" id="attach-chat">Прикрепить фото</button>
+                    <p class="alert" id="chat-error" role="alert" hidden></p>
+                    <button type="submit" id="send" class="button primary">Отправить</button>
+                </form>
+            </section>
+        </aside>
+    </main>
+</body>
+</html>

@@ -1,0 +1,40 @@
+name: marketplace-card-studio
+
+x-php: &php
+  image: marketplace-card-studio-php:local
+  build: .
+  working_dir: /studio
+  volumes:
+    - ./app:/studio/app:ro
+    - ./bin:/studio/bin:ro
+    - ./public:/studio/public:ro
+    - studio-data:/data
+  restart: unless-stopped
+
+services:
+  web:
+    <<: *php
+    command: php -d display_errors=0 -d log_errors=1 -d upload_max_filesize=10M -d post_max_size=11M -S 0.0.0.0:8080 -t public public/router.php
+    environment:
+      STUDIO_WS_PORT: ${STUDIO_WS_PORT:-8081}
+      STUDIO_WS_URL: ${STUDIO_WS_URL:-}
+      STUDIO_HTTPS: ${STUDIO_HTTPS:-0}
+    ports:
+      - '127.0.0.1:${STUDIO_PORT:-8080}:8080'
+  worker:
+    <<: *php
+    command: php bin/worker.php
+    environment:
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_IMAGE_MODEL: ${OPENROUTER_IMAGE_MODEL:-openai/gpt-image-2.6-sunburst}
+      OPENROUTER_CHAT_MODEL: ${OPENROUTER_CHAT_MODEL:-~openai/gpt-terra-latest}
+  realtime:
+    <<: *php
+    command: php bin/realtime.php
+    environment:
+      STUDIO_WS_ORIGIN: ${STUDIO_WS_ORIGIN:-}
+    ports:
+      - '127.0.0.1:${STUDIO_WS_PORT:-8081}:8081'
+
+volumes:
+  studio-data:
